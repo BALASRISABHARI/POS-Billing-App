@@ -1,45 +1,60 @@
-/**
- * Sample React Native App
- * https://github.com/facebook/react-native
- *
- * @format
- */
-
-import { NewAppScreen } from '@react-native/new-app-screen';
-import { StatusBar, StyleSheet, useColorScheme, View } from 'react-native';
-import {
-  SafeAreaProvider,
-  useSafeAreaInsets,
-} from 'react-native-safe-area-context';
-
-function App() {
-  const isDarkMode = useColorScheme() === 'dark';
-
-  return (
-    <SafeAreaProvider>
-      <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} />
-      <AppContent />
-    </SafeAreaProvider>
-  );
-}
+import React, {useEffect} from 'react';
+import {Provider} from 'react-redux';
+import {NavigationContainer} from '@react-navigation/native';
+import {SafeAreaProvider} from 'react-native-safe-area-context';
+import AppNavigator from './src/navigation/AppNavigator';
+import store from './src/store/store';
+import {useAppDispatch} from './src/hooks';
+import {loadBillingState, loadCurrentInvoice, loadInvoiceHistory, loadSettings} from './src/services/storage';
+import {setBillingState, syncBillingSettings} from './src/store/slices/billingSlice';
+import {setSettingsState} from './src/store/slices/settingsSlice';
+import {setCurrentInvoice, setInvoiceHistory} from './src/store/slices/invoiceSlice';
 
 function AppContent() {
-  const safeAreaInsets = useSafeAreaInsets();
+  const dispatch = useAppDispatch();
+
+  useEffect(() => {
+    const loadStoredData = async () => {
+      const savedSettings = await loadSettings();
+      if (savedSettings) {
+        dispatch(setSettingsState(savedSettings));
+        dispatch(syncBillingSettings({gstEnabled: savedSettings.gstEnabled, gstPercentage: savedSettings.gstPercentage}));
+      }
+
+      const savedBilling = await loadBillingState();
+      if (savedBilling) {
+        dispatch(setBillingState(savedBilling));
+      }
+
+      const savedCurrentInvoice = await loadCurrentInvoice();
+      if (savedCurrentInvoice) {
+        dispatch(setCurrentInvoice(savedCurrentInvoice));
+      }
+
+      const savedHistory = await loadInvoiceHistory();
+      if (savedHistory.length > 0) {
+        dispatch(setInvoiceHistory(savedHistory));
+      }
+    };
+
+    loadStoredData();
+  }, [dispatch]);
 
   return (
-    <View style={styles.container}>
-      <NewAppScreen
-        templateFileName="App.tsx"
-        safeAreaInsets={safeAreaInsets}
-      />
-    </View>
+    <NavigationContainer>
+      <AppNavigator />
+    </NavigationContainer>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-});
+function App() {
+  return (
+    <Provider store={store}>
+      <SafeAreaProvider>
+        <AppContent />
+      </SafeAreaProvider>
+    </Provider>
+  );
+}
 
 export default App;
